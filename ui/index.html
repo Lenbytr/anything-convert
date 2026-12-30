@@ -73,6 +73,15 @@
     </div>
 
     <div class="glass-capsule system-cluster">
+      <button type="button" id="btnPipelines" class="sys-icon-btn" title="Cadenas de bloques y Carpetas Vigiladas">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="7" height="6" rx="1.5" />
+          <rect x="14" y="14" width="7" height="6" rx="1.5" />
+          <path d="M10 7h3a2 2 0 0 1 2 2v5" />
+        </svg>
+        <span>Cadenas</span>
+      </button>
+
       <button type="button" id="btnInstant" class="sys-icon-btn active" title="Conversión instantánea al soltar">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
           <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
@@ -106,6 +115,18 @@
       </button>
     </div>
   </header>
+
+  <!-- Banner flotante discreto cuando hay actualización disponible -->
+  <div id="updateBanner" class="glass-capsule update-banner" hidden>
+    <span class="update-dot"></span>
+    <span id="updateBannerText">Actualización disponible</span>
+    <button type="button" id="btnBannerUpdate" class="liquid-primary-pill small">Actualizar</button>
+    <button type="button" id="btnBannerDismiss" class="ghost-icon-btn" title="Cerrar aviso">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+      </svg>
+    </button>
+  </div>
 
   <!-- ======================================================================
        CONTENIDO PRINCIPAL
@@ -193,6 +214,10 @@
 
         <button type="button" id="btnClear" class="dock-action-pill" hidden title="Vaciar lista">
           <span>Limpiar</span>
+        </button>
+
+        <button type="button" id="btnCancel" class="dock-action-pill danger-pill" hidden title="Cancelar conversión en curso">
+          <span>Cancelar</span>
         </button>
 
         <button type="button" id="btnConvertNow" class="liquid-primary-pill">
@@ -326,8 +351,102 @@
           </label>
         </div>
 
+        <div class="pref-update-box">
+          <div class="pref-update-row">
+            <div class="pref-info">
+              <span class="pref-title">Actualizaciones · <strong id="lblAppVersion">v1.1.0</strong></span>
+              <span class="pref-sub" id="lblUpdateStatus">Comprobación automática al iniciar</span>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" id="btnCheckUpdates" class="dock-action-pill">Buscar actualizaciones</button>
+              <button type="button" id="btnInstallUpdate" class="liquid-primary-pill small" hidden>Instalar</button>
+            </div>
+          </div>
+          <label class="apple-check" style="margin-top:8px;">
+            <input id="chkAutoUpdate" type="checkbox" checked />
+            <span>Buscar actualizaciones automáticamente al abrir</span>
+          </label>
+        </div>
+
         <div class="pref-footer-actions">
           <button type="button" id="btnShortcut" class="dock-action-pill">Actualizar acceso en Escritorio</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       SHEET LIQUID GLASS: CADENAS DE BLOQUES Y CARPETAS VIGILADAS
+       ====================================================================== -->
+  <div id="pipelinesModal" class="sheet-backdrop">
+    <div class="glass-sheet pipelines-sheet" onclick="event.stopPropagation()">
+      <div class="sheet-head">
+        <div class="pipe-tabs">
+          <button type="button" id="tabPipelines" class="sheet-cat-btn active">Cadenas de bloques</button>
+          <button type="button" id="tabWatchers" class="sheet-cat-btn">Carpetas vigiladas</button>
+        </div>
+        <button type="button" id="btnClosePipelines" class="sheet-close-btn">Esc</button>
+      </div>
+
+      <!-- Vista 1: Cadenas -->
+      <div id="viewPipelines" class="pipe-view">
+        <div id="pipelinesList" class="pipe-list"></div>
+
+        <div class="pipe-builder">
+          <div class="builder-title">Crear nueva cadena</div>
+          <div class="builder-grid">
+            <input id="pipeName" type="text" class="tahoe-input" placeholder="Nombre (ej. DNG Tienda + ZIP)" />
+            <select id="pipeFormat" class="tahoe-select">
+              <option value="WEBP">Convertir → WEBP</option>
+              <option value="JPG">Convertir → JPG</option>
+              <option value="PNG">Convertir → PNG</option>
+              <option value="AVIF">Convertir → AVIF</option>
+              <option value="MP4">Convertir → MP4</option>
+              <option value="MP3">Convertir → MP3</option>
+              <option value="PDF">Convertir → PDF</option>
+            </select>
+            <select id="pipeResize" class="tahoe-select">
+              <option value="original">Escala: Original</option>
+              <option value="1920">Redimensionar: 1920 px</option>
+              <option value="1280">Redimensionar: 1280 px</option>
+              <option value="800">Redimensionar: 800 px</option>
+            </select>
+            <input id="pipeRename" type="text" class="tahoe-input" placeholder="Renombrar (opcional, ej. {nombre}_{n})" />
+            <select id="pipePack" class="tahoe-select">
+              <option value="">Sin empaquetar</option>
+              <option value="ZIP">Empaquetar → ZIP</option>
+              <option value="7Z">Empaquetar → 7Z</option>
+              <option value="PDF_MERGE">Unir en 1 PDF</option>
+            </select>
+            <select id="pipeAudio" class="tahoe-select">
+              <option value="">Audio extra: No</option>
+              <option value="MP3">Extraer audio → MP3</option>
+              <option value="WAV">Extraer audio → WAV</option>
+            </select>
+          </div>
+          <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+            <button type="button" id="btnCreatePipeline" class="liquid-primary-pill small">Guardar cadena</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vista 2: Carpetas vigiladas -->
+      <div id="viewWatchers" class="pipe-view" hidden>
+        <div id="watchList" class="pipe-list"></div>
+
+        <div class="pipe-builder">
+          <div class="builder-title">Agregar carpeta vigilada</div>
+          <div class="builder-grid">
+            <div style="display:flex; gap:6px; grid-column:1 / -1;">
+              <input id="watchFolderInput" type="text" class="tahoe-input" style="flex:1;" placeholder="Ruta de carpeta a vigilar…" readonly />
+              <button type="button" id="btnPickWatchFolder" class="dock-action-pill">Elegir…</button>
+            </div>
+            <select id="watchTarget" class="tahoe-select" style="grid-column:1 / -1;"></select>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+            <span class="pref-sub" style="max-width:340px;">Los archivos nuevos se convierten solos en la subcarpeta Convertidos.</span>
+            <button type="button" id="btnAddWatch" class="liquid-primary-pill small">Agregar carpeta</button>
+          </div>
         </div>
       </div>
     </div>

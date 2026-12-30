@@ -73,6 +73,10 @@ let isConverting = false;
 let lastOutputFolder = "";
 let bridgeConnected = false;
 let items = [];
+let pipelines = [];
+let watchFolders = [];
+let appVersion = "1.1.0";
+let latestUpdate = null;
 
 const settings = {
   quality: 92,
@@ -85,6 +89,7 @@ const settings = {
   lossless: false,
   merge_pdf: false,
   overwrite: false,
+  auto_check_updates: true,
 };
 
 function getFormatMeta(code) {
@@ -199,6 +204,7 @@ function connectBridge(attempt = 0) {
             lossless: !!s.lossless,
             merge_pdf: !!s.merge_pdf,
             overwrite: !!s.overwrite,
+            auto_check_updates: s.auto_check_updates !== false,
           });
           if (s.active_category && catalog.compat[s.active_category]) {
             activeCategory = s.active_category;
@@ -207,6 +213,9 @@ function connectBridge(attempt = 0) {
           instantMode = s.auto_convert !== false;
           pinTop = !!s.always_on_top;
         }
+        if (state.version) appVersion = state.version;
+        if (Array.isArray(state.pipelines)) pipelines = state.pipelines;
+        if (Array.isArray(state.watch_folders)) watchFolders = state.watch_folders;
         contextActive = !!state.context_menu_installed;
 
         renderCategoryTabs();
@@ -215,6 +224,10 @@ function connectBridge(attempt = 0) {
 
         if (state.initial_items && state.initial_items.length > 0) {
           ingestItems(state.initial_items);
+        }
+
+        if (settings.auto_check_updates) {
+          setTimeout(() => runUpdateCheck(false), 1200);
         }
       })
       .catch(() => {});
@@ -403,6 +416,35 @@ function bindEvents() {
   document.getElementById("btnSettings").addEventListener("click", openSettingsSheet);
   document.getElementById("pillQuality").addEventListener("click", openSettingsSheet);
 
+  // Actualizaciones
+  document.getElementById("btnCheckUpdates").addEventListener("click", () => runUpdateCheck(true));
+  document.getElementById("btnInstallUpdate").addEventListener("click", triggerInstallUpdate);
+  document.getElementById("btnBannerUpdate").addEventListener("click", triggerInstallUpdate);
+  document.getElementById("btnBannerDismiss").addEventListener("click", () => {
+    document.getElementById("updateBanner").hidden = true;
+  });
+
+  // Cancelar lote activo
+  document.getElementById("btnCancel").addEventListener("click", async () => {
+    if (!window.pywebview?.api || !isConverting) return;
+    setStatus("Cancelando conversión…");
+    await window.pywebview.api.cancel_batch();
+  });
+
+  // Cadenas de bloques y Carpetas vigiladas
+  document.getElementById("btnPipelines").addEventListener("click", openPipelinesSheet);
+  document.getElementById("btnClosePipelines").addEventListener("click", closePipelinesSheet);
+  document.getElementById("pipelinesModal").addEventListener("click", closePipelinesSheet);
+  document.getElementById("tabPipelines").addEventListener("click", () => switchPipeTab("pipelines"));
+  document.getElementById("tabWatchers").addEventListener("click", () => switchPipeTab("watchers"));
+  document.getElementById("btnCreatePipeline").addEventListener("click", createPipelineFromForm);
+  document.getElementById("btnPickWatchFolder").addEventListener("click", async () => {
+    if (!window.pywebview?.api) return;
+    const f = await window.pywebview.api.pick_output_folder();
+    if (f) document.getElementById("watchFolderInput").value = f;
+  });
+  document.getElementById("btnAddWatch").addEventListener("click", addWatchRuleFromForm);
+
   document.getElementById("pillRawMode").addEventListener("click", () => {
     settings.raw_mode = settings.raw_mode === "quality" ? "turbo" : "quality";
     syncUI();
@@ -510,6 +552,7 @@ function bindEvents() {
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       closeFormatSheet();
+      closePipelinesSheet();
       document.getElementById("settingsModal").classList.remove("open");
     }
     const tag = document.activeElement?.tagName;
@@ -816,6 +859,7 @@ async function startBatchConversion(convertAll = true, specificIds = null) {
   isConverting = true;
   document.getElementById("progressFill").style.width = "8%";
   document.getElementById("lblConvertNow").textContent = "Convirtiendo…";
+  document.getElementById("btnCancel").hidden = false;
 
   for (const t of targets) {
     t.status = "working";
@@ -876,10 +920,297 @@ window.onConversionBatchDone = function (summary) {
   isConverting = false;
   document.getElementById("progressFill").style.width = "100%";
   document.getElementById("lblConvertNow").textContent = "Convertir";
+  document.getElementById("btnCancel").hidden = true;
   setStatus(summary.message);
   setTimeout(() => {
     if (!isConverting) document.getElementById("progressFill").style.width = "0%";
   }, 1600);
+};
+
+// --------------------------------------------------------------------------
+// 6b. Auto-updater, Cadenas de Bloques y Carpetas Vigiladas
+// --------------------------------------------------------------------------
+async function runUpdateCheck(manual = false) {
+  if (!window.pywebview?.api) return;
+  const lbl = document.getElementById("lblUpdateStatus");
+  const btnInstall = document.getElementById("btnInstallUpdate");
+  const btnCheck = document.getElementById("btnCheckUpdates");
+  if (manual) {
+    lbl.textContent = "Comprobando en GitHub…";
+    btnCheck.disabled = true;
+  }
+  try {
+    const res = await window.pywebview.api.check_updates();
+    if (res.error) {
+      if (manual) lbl.textContent = res.error;
+      return;
+    }
+    if (res.available) {
+      latestUpdate = res;
+      lbl.textContent = `Actualización disponible: v${res.latest}`;
+      btnInstall.hidden = false;
+      btnInstall.textContent = `Instalar v${res.latest}`;
+      document.getElementById("updateBannerText").textContent = `Actualización v${res.latest} disponible`;
+      document.getElementById("updateBanner").hidden = false;
+    } else {
+      latestUpdate = null;
+      btnInstall.hidden = true;
+      if (manual) lbl.textContent = `Estás al día (v${res.current})`;
+    }
+  } finally {
+    btnCheck.disabled = false;
+  }
+}
+
+async function triggerInstallUpdate() {
+  if (!window.pywebview?.api || !latestUpdate) return;
+  const lbl = document.getElementById("lblUpdateStatus");
+  lbl.textContent = "Descargando actualización…";
+  document.getElementById("updateBannerText").textContent = "Descargando actualización…";
+  await window.pywebview.api.install_update(latestUpdate.setup_url || "", latestUpdate.release_url || "");
+}
+
+window.onUpdateDownloadProgress = function (ev) {
+  const txt = `Descargando actualización… ${ev.pct}%`;
+  document.getElementById("lblUpdateStatus").textContent = txt;
+  document.getElementById("updateBannerText").textContent = txt;
+};
+
+window.onUpdateInstallResult = function (ev) {
+  document.getElementById("lblUpdateStatus").textContent = ev.message || "";
+  document.getElementById("updateBannerText").textContent = ev.message || "";
+  setStatus(ev.message || "");
+};
+
+function openPipelinesSheet() {
+  renderPipelinesList();
+  renderWatchList();
+  populateWatchTargetSelect();
+  document.getElementById("pipelinesModal").classList.add("open");
+}
+
+function closePipelinesSheet() {
+  document.getElementById("pipelinesModal").classList.remove("open");
+}
+
+function switchPipeTab(which) {
+  const isPipe = which === "pipelines";
+  document.getElementById("tabPipelines").classList.toggle("active", isPipe);
+  document.getElementById("tabWatchers").classList.toggle("active", !isPipe);
+  document.getElementById("viewPipelines").hidden = !isPipe;
+  document.getElementById("viewWatchers").hidden = isPipe;
+}
+
+function describeStep(s) {
+  if (s.type === "resize") return `Escala ${s.preset}`;
+  if (s.type === "convert") return `→ ${s.format}`;
+  if (s.type === "rename") return `Renombrar`;
+  if (s.type === "extract_audio") return `+ Audio ${s.format}`;
+  if (s.type === "merge_pdf") return `Unir PDF`;
+  if (s.type === "pack") return `Empaquetar ${s.format}`;
+  return s.type;
+}
+
+function renderPipelinesList() {
+  const box = document.getElementById("pipelinesList");
+  box.innerHTML = "";
+  for (const p of pipelines) {
+    const card = document.createElement("div");
+    card.className = "pipe-card";
+    const chips = (p.steps || []).map((s) => `<span class="pipe-step-chip">${escapeHtml(describeStep(s))}</span>`).join("");
+    const delBtn = p.builtin
+      ? ""
+      : `<button type="button" class="ghost-icon-btn del act-pdel" title="Eliminar cadena">✕</button>`;
+    card.innerHTML = `
+      <div class="pipe-card-info">
+        <div class="pipe-card-title">${escapeHtml(p.name)}</div>
+        <div class="pipe-card-sub">${escapeHtml(p.description || "")}</div>
+        <div class="pipe-card-chips">${chips}</div>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="liquid-primary-pill small act-prun">Ejecutar</button>
+        ${delBtn}
+      </div>
+    `;
+    card.querySelector(".act-prun")?.addEventListener("click", () => runPipelineOnCurrentQueue(p));
+    card.querySelector(".act-pdel")?.addEventListener("click", async () => {
+      if (!window.pywebview?.api) return;
+      pipelines = await window.pywebview.api.delete_pipeline(p.id);
+      renderPipelinesList();
+      populateWatchTargetSelect();
+    });
+    box.appendChild(card);
+  }
+}
+
+async function createPipelineFromForm() {
+  if (!window.pywebview?.api) return;
+  const name = document.getElementById("pipeName").value.trim() || "Mi cadena";
+  const fmt = document.getElementById("pipeFormat").value;
+  const resize = document.getElementById("pipeResize").value;
+  const rename = document.getElementById("pipeRename").value.trim();
+  const pack = document.getElementById("pipePack").value;
+  const audio = document.getElementById("pipeAudio").value;
+
+  const steps = [];
+  if (resize !== "original") steps.push({ type: "resize", preset: resize });
+  steps.push({ type: "convert", format: fmt, quality: settings.quality, raw_mode: settings.raw_mode });
+  if (rename) steps.push({ type: "rename", pattern: rename });
+  if (audio) steps.push({ type: "extract_audio", format: audio, quality: 90 });
+  if (pack === "PDF_MERGE") steps.push({ type: "merge_pdf", filename: name.replace(/\s+/g, "_") });
+  else if (pack) steps.push({ type: "pack", format: pack, filename: name.replace(/\s+/g, "_") });
+
+  pipelines = await window.pywebview.api.save_pipeline({
+    name,
+    description: steps.map(describeStep).join(" · "),
+    category: "any",
+    steps,
+  });
+  document.getElementById("pipeName").value = "";
+  document.getElementById("pipeRename").value = "";
+  renderPipelinesList();
+  populateWatchTargetSelect();
+  setStatus(`Cadena "${name}" guardada`);
+}
+
+async function runPipelineOnCurrentQueue(pipe) {
+  if (!window.pywebview?.api || isConverting) return;
+  if (items.length === 0) {
+    setStatus("Arrastra o selecciona archivos primero para ejecutar la cadena.");
+    closePipelinesSheet();
+    return;
+  }
+  closePipelinesSheet();
+  isConverting = true;
+  document.getElementById("btnCancel").hidden = false;
+  document.getElementById("lblConvertNow").textContent = "Ejecutando…";
+  document.getElementById("progressFill").style.width = "10%";
+  setStatus(`Ejecutando cadena "${pipe.name}"…`);
+  await window.pywebview.api.run_pipeline_batch(
+    items.map((x) => x.path),
+    pipe.id,
+    settings
+  );
+}
+
+window.onPipelineProgress = function (ev) {
+  const pct = Math.round((ev.done / Math.max(1, ev.total)) * 100);
+  document.getElementById("progressFill").style.width = `${pct}%`;
+  setStatus(ev.message || "Procesando cadena…");
+};
+
+window.onPipelineDone = function (ev) {
+  isConverting = false;
+  document.getElementById("btnCancel").hidden = true;
+  document.getElementById("lblConvertNow").textContent = "Convertir";
+  document.getElementById("progressFill").style.width = ev.success ? "100%" : "0%";
+  if (ev.output_folder) {
+    lastOutputFolder = ev.output_folder;
+    document.getElementById("btnOpenDest").hidden = false;
+  }
+  setStatus(ev.message || "");
+  setTimeout(() => {
+    if (!isConverting) document.getElementById("progressFill").style.width = "0%";
+  }, 1800);
+};
+
+function populateWatchTargetSelect() {
+  const sel = document.getElementById("watchTarget");
+  sel.innerHTML = "";
+  const fmtTargets = [
+    ["format:WEBP", "Formato → WEBP"],
+    ["format:PNG", "Formato → PNG"],
+    ["format:JPG", "Formato → JPG"],
+    ["format:MP4", "Formato → MP4"],
+    ["format:MP3", "Formato → MP3"],
+    ["format:PDF", "Formato → PDF"],
+  ];
+  for (const [val, label] of fmtTargets) {
+    const o = document.createElement("option");
+    o.value = val;
+    o.textContent = label;
+    sel.appendChild(o);
+  }
+  for (const p of pipelines) {
+    const o = document.createElement("option");
+    o.value = `pipeline:${p.id}`;
+    o.textContent = `Cadena → ${p.name}`;
+    sel.appendChild(o);
+  }
+}
+
+function renderWatchList() {
+  const box = document.getElementById("watchList");
+  box.innerHTML = "";
+  if (watchFolders.length === 0) {
+    box.innerHTML = `<div class="watch-empty">Sin carpetas vigiladas aún.</div>`;
+    return;
+  }
+  for (const r of watchFolders) {
+    const card = document.createElement("div");
+    card.className = "pipe-card";
+    const targetLabel =
+      r.mode === "pipeline"
+        ? `Cadena: ${(pipelines.find((p) => p.id === r.target) || {}).name || r.target}`
+        : `→ ${r.target}`;
+    card.innerHTML = `
+      <div class="pipe-card-info">
+        <div class="pipe-card-title">${escapeHtml(r.folder)}</div>
+        <div class="pipe-card-sub">${escapeHtml(targetLabel)} · ${r.enabled ? "Activa" : "Pausada"}</div>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="dock-action-pill act-wtog">${r.enabled ? "Pausar" : "Activar"}</button>
+        <button type="button" class="ghost-icon-btn del act-wdel" title="Quitar">✕</button>
+      </div>
+    `;
+    card.querySelector(".act-wtog")?.addEventListener("click", async () => {
+      r.enabled = !r.enabled;
+      watchFolders = await window.pywebview.api.save_watch_folders(watchFolders);
+      renderWatchList();
+    });
+    card.querySelector(".act-wdel")?.addEventListener("click", async () => {
+      watchFolders = watchFolders.filter((x) => x.id !== r.id);
+      watchFolders = await window.pywebview.api.save_watch_folders(watchFolders);
+      renderWatchList();
+    });
+    box.appendChild(card);
+  }
+}
+
+async function addWatchRuleFromForm() {
+  if (!window.pywebview?.api) return;
+  const folder = document.getElementById("watchFolderInput").value.trim();
+  if (!folder) {
+    setStatus("Elige una carpeta para vigilar.");
+    return;
+  }
+  const rawVal = document.getElementById("watchTarget").value;
+  const [mode, target] = rawVal.split(":");
+  const next = [
+    ...watchFolders,
+    {
+      id: `w_${Date.now()}`,
+      folder,
+      output_dir: "",
+      mode,
+      target,
+      quality: settings.quality,
+      raw_mode: settings.raw_mode,
+      enabled: true,
+    },
+  ];
+  watchFolders = await window.pywebview.api.save_watch_folders(next);
+  document.getElementById("watchFolderInput").value = "";
+  renderWatchList();
+  setStatus(`Carpeta vigilada agregada: ${folder}`);
+}
+
+window.onWatchFolderEvent = function (ev) {
+  if (ev.output_folder) {
+    lastOutputFolder = ev.output_folder;
+    document.getElementById("btnOpenDest").hidden = false;
+  }
+  setStatus(ev.message || "Archivo procesado en carpeta vigilada");
 };
 
 // --------------------------------------------------------------------------
@@ -1054,6 +1385,8 @@ function syncUI() {
   document.getElementById("chkLossless").checked = !!settings.lossless;
   document.getElementById("chkMergePdf").checked = !!settings.merge_pdf;
   document.getElementById("chkOverwrite").checked = !!settings.overwrite;
+  document.getElementById("chkAutoUpdate").checked = settings.auto_check_updates !== false;
+  document.getElementById("lblAppVersion").textContent = `v${appVersion}`;
 
   const lblOut = document.getElementById("lblOutFolder");
   if (settings.dest_mode === "custom" && settings.custom_output_dir) {
@@ -1073,6 +1406,7 @@ function readPrefsFromDOM() {
   settings.lossless = document.getElementById("chkLossless").checked;
   settings.merge_pdf = document.getElementById("chkMergePdf").checked;
   settings.overwrite = document.getElementById("chkOverwrite").checked;
+  settings.auto_check_updates = document.getElementById("chkAutoUpdate").checked;
 }
 
 function persistSettings() {

@@ -1288,3 +1288,172 @@ input[type="range"] {
   justify-content: flex-end;
   padding-top: 4px;
 }
+
+/* ==========================================================================
+   6. Banner de Actualización, Cancelar, Cadenas y Carpetas Vigiladas
+   ========================================================================== */
+.update-banner {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  height: 40px;
+  padding: 0 8px 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #FFFFFF;
+}
+
+.update-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+  box-shadow: 0 0 10px var(--accent-blue);
+  flex-shrink: 0;
+}
+
+.danger-pill {
+  background: rgba(255, 107, 107, 0.16);
+  color: var(--accent-red);
+  border: 1px solid rgba(255, 107, 107, 0.32);
+}
+
+.danger-pill:hover {
+  background: rgba(255, 107, 107, 0.28);
+}
+
+.pref-update-box {
+  padding: 11px 13px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.pref-update-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pipelines-sheet {
+  width: min(680px, 94vw);
+  max-height: 84vh;
+  border-radius: 28px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pipe-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.pipe-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  max-height: 68vh;
+}
+
+.pipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pipe-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.pipe-card-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.pipe-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #FFFFFF;
+}
+
+.pipe-card-sub {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 2px;
+}
+
+.pipe-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.pipe-step-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(94, 162, 255, 0.14);
+  border: 1px solid rgba(94, 162, 255, 0.28);
+  color: #C7DCFF;
+}
+
+.pipe-builder {
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.builder-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 9px;
+}
+
+.builder-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.tahoe-input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(12, 15, 24, 0.85);
+  color: #FFFFFF;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+}
+
+.tahoe-input:focus {
+  border-color: var(--accent-blue);
+}
+
+.watch-empty {
+  padding: 18px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}

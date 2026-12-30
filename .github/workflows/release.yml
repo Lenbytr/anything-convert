@@ -27,6 +27,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
+      - name: Run smoke tests
+        shell: pwsh
+        run: |
+          python -c "import version, updater, pipelines, watcher, media_codecs, engine; assert updater.is_newer_version('v9.9.9', version.APP_VERSION); print('Smoke OK', version.APP_VERSION)"
+
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 

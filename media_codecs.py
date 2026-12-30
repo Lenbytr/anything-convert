@@ -25,8 +25,31 @@ _NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 _VIDEO_SEM = threading.Semaphore(1)  # un video a la vez para no saturar la CPU
 _AUDIO_SEM = threading.Semaphore(3)
 _ARCHIVE_SEM = threading.Semaphore(2)
+_PROCS_LOCK = threading.Lock()
+_ACTIVE_PROCS: set[subprocess.Popen] = set()
+_HW_H264_CACHE: Optional[str] = None
+_HW_CHECKED = False
 
 ProgressCb = Optional[Callable[[float], None]]
+
+
+def terminate_active_processes() -> int:
+    """Termina limpiamente todos los subprocesos FFmpeg en curso (cancelar / cerrar app)."""
+    killed = 0
+    with _PROCS_LOCK:
+        procs = list(_ACTIVE_PROCS)
+    for proc in procs:
+        try:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=1.5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                killed += 1
+        except Exception:
+            pass
+    return killed
 
 # --------------------------------------------------------------------------
 # Catálogos (código -> (extensión, descripción))
@@ -143,29 +166,99 @@ def probe_duration(src: Path) -> Optional[float]:
     return None
 
 
-def _run_ffmpeg(cmd: list, duration: Optional[float], cb: ProgressCb) -> None:
+def probe_streams(src: Path) -> Tuple[Optional[str], Optional[str]]:
+    """Detecta (codec_video, codec_audio) en minúsculas usando FFmpeg."""
+    try:
+        p = subprocess.run(
+            [ffmpeg_exe(), "-hide_banner", "-i", str(src)],
+            capture_output=True, text=True, errors="replace",
+            creationflags=_NO_WINDOW, timeout=20,
+        )
+        vm = re.search(r"Stream #\d+:\d+.*?: Video:\s*([a-zA-Z0-9_]+)", p.stderr)
+        am = re.search(r"Stream #\d+:\d+.*?: Audio:\s*([a-zA-Z0-9_]+)", p.stderr)
+        return (vm.group(1).lower() if vm else None, am.group(1).lower() if am else None)
+    except Exception:
+        return None, None
+
+
+def detect_hw_h264_encoder() -> Optional[str]:
+    """Detecta un encoder H.264 por GPU operativo (NVIDIA NVENC, Intel QSV o AMD AMF)."""
+    global _HW_H264_CACHE, _HW_CHECKED
+    if _HW_CHECKED:
+        return _HW_H264_CACHE
+    _HW_CHECKED = True
+    try:
+        enc_out = subprocess.run(
+            [ffmpeg_exe(), "-hide_banner", "-encoders"],
+            capture_output=True, text=True, errors="replace",
+            creationflags=_NO_WINDOW, timeout=15,
+        ).stdout
+    except Exception:
+        return None
+
+    for candidate in ("h264_nvenc", "h264_qsv", "h264_amf"):
+        if candidate not in enc_out:
+            continue
+        try:
+            test = subprocess.run(
+                [ffmpeg_exe(), "-hide_banner", "-loglevel", "error",
+                 "-f", "lavfi", "-i", "color=c=black:s=256x256:d=0.1",
+                 "-c:v", candidate, "-f", "null", "-"],
+                capture_output=True, creationflags=_NO_WINDOW, timeout=8,
+            )
+            if test.returncode == 0:
+                _HW_H264_CACHE = candidate
+                return candidate
+        except Exception:
+            continue
+    return None
+
+
+def _run_ffmpeg(
+    cmd: list,
+    duration: Optional[float],
+    cb: ProgressCb,
+    cancel_event: Optional[threading.Event] = None,
+) -> None:
+    if cancel_event and cancel_event.is_set():
+        raise RuntimeError("Cancelado por el usuario")
+
     proc = subprocess.Popen(
         cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, encoding="utf-8", errors="replace", creationflags=_NO_WINDOW,
     )
+    with _PROCS_LOCK:
+        _ACTIVE_PROCS.add(proc)
     err_lines: list = []
     reader = threading.Thread(target=lambda: err_lines.extend(proc.stderr.readlines()), daemon=True)
     reader.start()
     last = 0.0
-    assert proc.stdout is not None
-    for line in proc.stdout:
-        if cb and duration and (line.startswith("out_time_us=") or line.startswith("out_time_ms=")):
-            now = time.perf_counter()
-            if now - last < 0.2:
-                continue
-            try:
-                us = int(line.split("=", 1)[1])
-            except ValueError:
-                continue
-            last = now
-            cb(max(0.0, min(0.99, us / 1_000_000.0 / duration)))
-    proc.wait()
-    reader.join(timeout=3)
+    cancelled = False
+    try:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            if cancel_event and cancel_event.is_set():
+                cancelled = True
+                proc.terminate()
+                break
+            if cb and duration and (line.startswith("out_time_us=") or line.startswith("out_time_ms=")):
+                now = time.perf_counter()
+                if now - last < 0.2:
+                    continue
+                try:
+                    us = int(line.split("=", 1)[1])
+                except ValueError:
+                    continue
+                last = now
+                cb(max(0.0, min(0.99, us / 1_000_000.0 / duration)))
+        proc.wait()
+        reader.join(timeout=3)
+    finally:
+        with _PROCS_LOCK:
+            _ACTIVE_PROCS.discard(proc)
+
+    if cancelled or (cancel_event and cancel_event.is_set()):
+        raise RuntimeError("Cancelado por el usuario")
     if proc.returncode != 0:
         msgs = [l.strip() for l in err_lines if l.strip()]
         raise RuntimeError(msgs[-1] if msgs else f"FFmpeg terminó con código {proc.returncode}")
@@ -180,9 +273,19 @@ def _tmp_out(out_path: Path) -> Path:
     return out_path.with_name(f"{out_path.stem}.__part__{out_path.suffix}")
 
 
-def _video_codec_args(code: str, q: int) -> list:
+def _h264_args(crf: str, hw_encoder: Optional[str]) -> list:
+    if hw_encoder == "h264_nvenc":
+        return ["-c:v", "h264_nvenc", "-preset", "p4", "-cq", crf, "-pix_fmt", "yuv420p"]
+    if hw_encoder == "h264_qsv":
+        return ["-c:v", "h264_qsv", "-global_quality", crf, "-pix_fmt", "yuv420p"]
+    if hw_encoder == "h264_amf":
+        return ["-c:v", "h264_amf", "-quality", "balanced", "-qp_i", crf, "-qp_p", crf, "-pix_fmt", "yuv420p"]
+    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p"]
+
+
+def _video_codec_args(code: str, q: int, hw_encoder: Optional[str] = None) -> list:
     crf, qv = str(_crf(q)), str(_qscale(q))
-    x264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p"]
+    x264 = _h264_args(crf, hw_encoder)
     aac = ["-c:a", "aac", "-b:a", "160k"]
     if code == "MP4":
         return x264 + aac + ["-movflags", "+faststart"]
@@ -242,22 +345,73 @@ def _finish(tmp: Path, out_path: Path) -> None:
     os.replace(tmp, out_path)
 
 
-def convert_to_video(src: Path, out_path: Path, code: str, quality: int,
-                     resize: Optional[str], cb: ProgressCb = None) -> None:
+def convert_to_video(
+    src: Path,
+    out_path: Path,
+    code: str,
+    quality: int,
+    resize: Optional[str],
+    cb: ProgressCb = None,
+    cancel_event: Optional[threading.Event] = None,
+) -> None:
     tmp = _tmp_out(out_path)
+    duration = probe_duration(src)
+    is_original = not resize or resize == "original"
     try:
         with _VIDEO_SEM:
+            # Remux instantáneo sin recodificar si el video ya es H.264 + AAC y no cambia tamaño
+            if is_original and code in ("MP4", "MKV", "MOV", "M4V"):
+                v_codec, a_codec = probe_streams(src)
+                if v_codec == "h264" and a_codec in (None, "aac"):
+                    try:
+                        remux_cmd = _base_cmd(src) + ["-map", "0:v:0", "-map", "0:a:0?", "-sn", "-c", "copy"]
+                        if code in ("MP4", "MOV"):
+                            remux_cmd += ["-movflags", "+faststart"]
+                        elif code == "M4V":
+                            remux_cmd += ["-movflags", "+faststart", "-f", "mp4"]
+                        remux_cmd.append(str(tmp))
+                        _run_ffmpeg(remux_cmd, duration, cb, cancel_event=cancel_event)
+                        _finish(tmp, out_path)
+                        return
+                    except Exception:
+                        if cancel_event and cancel_event.is_set():
+                            raise
+                        if tmp.exists():
+                            tmp.unlink(missing_ok=True)
+
+            # Codificación con GPU si está disponible (fallback automático a CPU libx264)
+            hw_enc = detect_hw_h264_encoder() if code in ("MP4", "M4V", "MKV", "MOV", "TS", "3GP") else None
+            if hw_enc:
+                try:
+                    cmd_hw = _base_cmd(src) + ["-map", "0:v:0", "-map", "0:a:0?", "-sn",
+                                               "-vf", ",".join(_scale_filters(resize))]
+                    cmd_hw += _video_codec_args(code, quality, hw_encoder=hw_enc) + [str(tmp)]
+                    _run_ffmpeg(cmd_hw, duration, cb, cancel_event=cancel_event)
+                    _finish(tmp, out_path)
+                    return
+                except Exception:
+                    if cancel_event and cancel_event.is_set():
+                        raise
+                    if tmp.exists():
+                        tmp.unlink(missing_ok=True)
+
             cmd = _base_cmd(src) + ["-map", "0:v:0", "-map", "0:a:0?", "-sn",
                                     "-vf", ",".join(_scale_filters(resize))]
-            cmd += _video_codec_args(code, quality) + [str(tmp)]
-            _run_ffmpeg(cmd, probe_duration(src), cb)
+            cmd += _video_codec_args(code, quality, hw_encoder=None) + [str(tmp)]
+            _run_ffmpeg(cmd, duration, cb, cancel_event=cancel_event)
         _finish(tmp, out_path)
     finally:
         if tmp.exists():
             tmp.unlink(missing_ok=True)
 
 
-def convert_to_gif(src: Path, out_path: Path, resize: Optional[str], cb: ProgressCb = None) -> None:
+def convert_to_gif(
+    src: Path,
+    out_path: Path,
+    resize: Optional[str],
+    cb: ProgressCb = None,
+    cancel_event: Optional[threading.Event] = None,
+) -> None:
     width = int(resize) if resize and resize.isdigit() else 480
     vf = (f"fps=12,scale='min({width},iw)':-2:flags=lanczos,split[s0][s1];"
           "[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5")
@@ -265,19 +419,26 @@ def convert_to_gif(src: Path, out_path: Path, resize: Optional[str], cb: Progres
     try:
         with _VIDEO_SEM:
             cmd = _base_cmd(src) + ["-an", "-sn", "-vf", vf, "-loop", "0", str(tmp)]
-            _run_ffmpeg(cmd, probe_duration(src), cb)
+            _run_ffmpeg(cmd, probe_duration(src), cb, cancel_event=cancel_event)
         _finish(tmp, out_path)
     finally:
         if tmp.exists():
             tmp.unlink(missing_ok=True)
 
 
-def convert_to_audio(src: Path, out_path: Path, code: str, quality: int, cb: ProgressCb = None) -> None:
+def convert_to_audio(
+    src: Path,
+    out_path: Path,
+    code: str,
+    quality: int,
+    cb: ProgressCb = None,
+    cancel_event: Optional[threading.Event] = None,
+) -> None:
     tmp = _tmp_out(out_path)
     try:
         with _AUDIO_SEM:
             cmd = _base_cmd(src) + ["-vn", "-sn", "-map", "0:a:0"] + _audio_codec_args(code, quality) + [str(tmp)]
-            _run_ffmpeg(cmd, probe_duration(src), cb)
+            _run_ffmpeg(cmd, probe_duration(src), cb, cancel_event=cancel_event)
         _finish(tmp, out_path)
     finally:
         if tmp.exists():
@@ -416,15 +577,29 @@ def archive_stem(path: Path) -> str:
     return path.stem
 
 
+def _validate_archive_member(dest: Path, member_name: str) -> None:
+    """Protección contra Zip Slip: impide extraer rutas que escapen del directorio destino."""
+    base = dest.resolve()
+    target = (base / member_name).resolve()
+    try:
+        target.relative_to(base)
+    except ValueError as exc:
+        raise ValueError(f"Ruta inválida en archivo comprimido: {member_name}") from exc
+
+
 def _extract(src: Path, dest: Path) -> None:
     low = src.name.lower()
     if low.endswith(".7z"):
         import py7zr
 
         with py7zr.SevenZipFile(src, "r") as z:
+            for member in z.getnames():
+                _validate_archive_member(dest, member)
             z.extractall(path=dest)
     elif low.endswith(".zip"):
         with zipfile.ZipFile(src) as z:
+            for member in z.namelist():
+                _validate_archive_member(dest, member)
             z.extractall(dest)
     else:
         with tarfile.open(src) as t:

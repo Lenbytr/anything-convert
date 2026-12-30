@@ -17,12 +17,14 @@
 
     $release = Invoke-RestMethod -Uri $apiUrl -Headers @{ "User-Agent" = "AnythingConvert-Installer" }
     $asset = $release.assets | Where-Object { $_.name -match "^AnythingConvert-.*-win64\.zip$" } | Select-Object -First 1
+    $shaAsset = $release.assets | Where-Object { $_.name -eq ($asset.name + ".sha256") } | Select-Object -First 1
 
     if (-not $asset) {
         throw "No se encontro el archivo ZIP de Windows en el release $($release.tag_name)."
     }
 
     $tmpZip = Join-Path $env:TEMP $asset.name
+    $tmpSha = Join-Path $env:TEMP ($asset.name + ".sha256")
     $tmpExtract = Join-Path $env:TEMP ("AnythingConvert_extract_" + [guid]::NewGuid().ToString("N"))
 
     try {
@@ -34,6 +36,17 @@
             }
         } else {
             Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmpZip -UseBasicParsing
+        }
+
+        if ($shaAsset) {
+            Write-Host "Verificando integridad SHA256..." -ForegroundColor Cyan
+            Invoke-WebRequest -Uri $shaAsset.browser_download_url -OutFile $tmpSha -UseBasicParsing
+            $expected = ((Get-Content $tmpSha -Raw).Trim() -split "\s+")[0].ToUpper()
+            $actual = (Get-FileHash -Path $tmpZip -Algorithm SHA256).Hash.ToUpper()
+            if ($expected -and $actual -ne $expected) {
+                throw "SHA256 no coincide! Esperado: $expected | Actual: $actual"
+            }
+            Write-Host "[OK] SHA256 verificado." -ForegroundColor Green
         }
 
         Write-Host "Extrayendo en $InstallDir..." -ForegroundColor Cyan
@@ -81,6 +94,7 @@
         Write-Host "     Comando disponible en nuevas terminales: anythingconvert" -ForegroundColor Green
     } finally {
         if (Test-Path $tmpZip) { Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue }
+        if (Test-Path $tmpSha) { Remove-Item $tmpSha -Force -ErrorAction SilentlyContinue }
         if (Test-Path $tmpExtract) { Remove-Item $tmpExtract -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }

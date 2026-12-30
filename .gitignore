@@ -11,5 +11,6 @@ dist/
 
 # Configuración local de usuario y logs
 settings.json
+pipelines.json
 *.log
 *.__part__*

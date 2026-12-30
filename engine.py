@@ -208,7 +208,8 @@ def _size_of(path: Path) -> int:
 # Conversión universal
 # ---------------------------------------------------------------------------
 def convert_file(src: Path, options: ConversionOptions,
-                 progress_cb: Optional[Callable[[float], None]] = None) -> ConversionResult:
+                 progress_cb: Optional[Callable[[float], None]] = None,
+                 cancel_event=None) -> ConversionResult:
     t0 = time.perf_counter()
     code = options.target_format.upper()
     try:
@@ -244,11 +245,11 @@ def convert_file(src: Path, options: ConversionOptions,
         if kind in ("video", "audio"):
             out = resolve_output(src, stem, ext, out_dir, overwrite)
             if code == "GIF":
-                mc.convert_to_gif(src, out, resize, progress_cb)
+                mc.convert_to_gif(src, out, resize, progress_cb, cancel_event=cancel_event)
             elif code in mc.AUDIO_FORMATS:
-                mc.convert_to_audio(src, out, code, quality, progress_cb)
+                mc.convert_to_audio(src, out, code, quality, progress_cb, cancel_event=cancel_event)
             else:
-                mc.convert_to_video(src, out, code, quality, resize, progress_cb)
+                mc.convert_to_video(src, out, code, quality, resize, progress_cb, cancel_event=cancel_event)
             decoder, dims = "FFmpeg", code
 
         elif kind == "document":

@@ -15,7 +15,13 @@ Conversor universal local para Windows con estética oscura **Apple Liquid Glass
 ## Instalación en cualquier PC con Windows
 
 ### Opción 1: Descarga directa del instalador `.exe` (recomendado)
-Descarga y ejecuta **[AnythingConvert-Setup-1.0.0.exe](https://github.com/Lenbytr/anything-convert/releases/latest)** desde el último Release. No requiere Python ni permisos de administrador.
+Descarga y ejecuta **[AnythingConvert-Setup-1.1.0.exe](https://github.com/Lenbytr/anything-convert/releases/latest)** desde el último Release. No requiere Python ni permisos de administrador.
+
+## Novedades v1.1.0
+- **Actualizador integrado:** comprueba automáticamente si hay nuevas versiones en GitHub Releases al iniciar y añade el botón **`Buscar actualizaciones`** en *Preferencias* (descarga e instala el `.exe` y reinicia la app).
+- **Cadenas de bloques (Pipelines):** combina `Redimensionar → Convertir → Renombrar → Extraer audio → Unir PDF / Empaquetar ZIP o 7Z` en recetas reutilizables de 1 clic.
+- **Carpetas vigiladas (Watch Folders):** deposita archivos en una carpeta y Anything Convert los procesa automáticamente.
+- **Video más rápido y seguro:** remux instantáneo (`-c copy`) cuando ya es H.264/AAC, detección de GPU (`NVENC`/`QSV`/`AMF` con respaldo `libx264`), botón **`Cancelar`** en vivo y protección contra *Zip Slip*.
 
 ### Opción 2: Winget (tras aprobarse el PR en `microsoft/winget-pkgs`)
 ```powershell

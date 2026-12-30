@@ -15,7 +15,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 APP_NAME = "AnythingConvert"
 PROJECT_DIR = Path(__file__).resolve().parent
 DIST_DIR = PROJECT_DIR / "dist"
@@ -36,6 +36,10 @@ def build() -> Path:
     sys.path.insert(0, str(PROJECT_DIR))
     from engine import dump_catalog_js
     from icon_gen import ensure_app_icon
+    from version import APP_VERSION
+
+    global VERSION
+    VERSION = APP_VERSION
 
     print("[1/4] Generando ícono y catalog.js...")
     icon_path = ensure_app_icon(ASSETS_DIR)
@@ -101,6 +105,14 @@ def build() -> Path:
         "windows_integration",
         "--hidden-import",
         "icon_gen",
+        "--hidden-import",
+        "version",
+        "--hidden-import",
+        "updater",
+        "--hidden-import",
+        "pipelines",
+        "--hidden-import",
+        "watcher",
         "--hidden-import",
         "pymupdf4llm",
         "--hidden-import",
