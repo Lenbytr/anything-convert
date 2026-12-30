@@ -1,0 +1,15 @@
+# Entorno virtual y cachés
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Salidas de compilación PyInstaller
+build/
+dist/
+*.spec
+
+# Configuración local de usuario y logs
+settings.json
+*.log
+*.__part__*

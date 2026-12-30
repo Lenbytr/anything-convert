@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anything Convert</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Motor Óptico SVG para Refracción Lenticular Apple Liquid Glass -->
+  <svg width="0" height="0" style="position:fixed; pointer-events:none; opacity:0;" aria-hidden="true">
+    <defs>
+      <filter id="liquid-lens" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+        <feImage id="lensDisplacementImg" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+        <feDisplacementMap in="SourceGraphic" in2="map" scale="20" xChannelSelector="R" yChannelSelector="G" result="refracted" />
+      </filter>
+
+      <filter id="liquid-sheet-lens" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+        <feImage id="sheetDisplacementImg" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="smap" />
+        <feDisplacementMap in="SourceGraphic" in2="smap" scale="14" xChannelSelector="R" yChannelSelector="G" result="srefracted" />
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Escenario Nocturno Minimalista estilo macOS Tahoe Dark -->
+  <div class="tahoe-wallpaper" aria-hidden="true">
+    <svg class="silk-waves" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="ribbon1" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#1D4ED8" stop-opacity="0.42" />
+          <stop offset="50%" stop-color="#0EA5E9" stop-opacity="0.26" />
+          <stop offset="100%" stop-color="#0F172A" stop-opacity="0.0" />
+        </linearGradient>
+        <linearGradient id="ribbon2" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#6366F1" stop-opacity="0.30" />
+          <stop offset="55%" stop-color="#14B8A6" stop-opacity="0.20" />
+          <stop offset="100%" stop-color="#090B10" stop-opacity="0.0" />
+        </linearGradient>
+        <linearGradient id="ribbonEdge" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="rgba(255,255,255,0)" />
+          <stop offset="45%" stop-color="rgba(186,230,253,0.26)" />
+          <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+        </linearGradient>
+      </defs>
+      <path class="wave-slow-1" d="M-120,240 C260,40 520,440 920,210 C1180,60 1360,180 1580,90 L1580,620 C1220,740 880,460 460,640 C180,760 -40,620 -120,690 Z" fill="url(#ribbon1)" />
+      <path class="wave-slow-2" d="M-100,620 C240,420 660,770 1060,510 C1260,380 1420,470 1560,410 L1560,940 L-100,940 Z" fill="url(#ribbon2)" />
+      <path class="wave-crest" d="M-120,240 C260,40 520,440 920,210 C1180,60 1360,180 1580,90" fill="none" stroke="url(#ribbonEdge)" stroke-width="2" />
+      <path class="wave-crest-2" d="M-100,620 C240,420 660,770 1060,510 C1260,380 1420,470 1560,410" fill="none" stroke="url(#ribbonEdge)" stroke-width="1.5" />
+    </svg>
+    <div class="ambient-vignette"></div>
+  </div>
+
+  <!-- ======================================================================
+       BARRA SUPERIOR FLOTANTE — Áreas / Categorías con gota deslizante
+       ====================================================================== -->
+  <header class="floating-topbar">
+    <div class="glass-capsule brand-pill">
+      <img class="brand-icon-img" src="../assets/anything_convert.png" alt="" width="26" height="26" />
+      <span class="brand-name">Anything Convert</span>
+    </div>
+
+    <div class="glass-capsule segmented-cats" id="segmentedBar" role="tablist" aria-label="Categorías">
+      <div class="sliding-liquid-pill" id="slidingPill"></div>
+      <div class="segmented-items" id="categoryTabs"></div>
+      <div class="seg-divider"></div>
+      <button type="button" id="btnAllFormats" class="seg-more-btn" title="Buscar entre todos los formatos (Ctrl+K)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <span>Todos</span>
+      </button>
+    </div>
+
+    <div class="glass-capsule system-cluster">
+      <button type="button" id="btnInstant" class="sys-icon-btn active" title="Conversión instantánea al soltar">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+        </svg>
+        <span>Auto</span>
+      </button>
+
+      <button type="button" id="btnPin" class="sys-icon-btn icon-only" title="Mantener ventana flotando encima">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="17" x2="12" y2="22" />
+          <path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z" />
+        </svg>
+      </button>
+
+      <button type="button" id="btnContext" class="sys-icon-btn icon-only" title="Integrar en menú de clic derecho de Windows">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="6" y="2" width="12" height="20" rx="6" />
+          <line x1="12" y1="6" x2="12" y2="10" />
+        </svg>
+      </button>
+
+      <button type="button" id="btnSettings" class="sys-icon-btn icon-only" title="Preferencias">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
+          <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
+          <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
+          <line x1="1" y1="14" x2="7" y2="14" />
+          <line x1="9" y1="8" x2="15" y2="8" />
+          <line x1="17" y1="16" x2="23" y2="16" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ======================================================================
+       CONTENIDO PRINCIPAL
+       ====================================================================== -->
+  <main class="viewport-scroll" id="viewportScroll">
+    <div class="content-column" id="contentColumn">
+
+      <!-- Escenario de Entrada + Estante de Formatos de la Categoría Activa -->
+      <section id="dropStage" class="glass-panel hero-drop">
+        <div class="hero-main-row">
+          <div class="hero-lens-orb" id="heroLensOrb" aria-hidden="true"></div>
+
+          <div class="hero-copy">
+            <h1 id="heroTitle">Suelta tus archivos aquí</h1>
+            <p id="heroSub">DNG · RAW · Web · Vector · Photoshop — convertir a <strong id="lblHeroTarget">PNG</strong></p>
+          </div>
+
+          <div class="hero-actions">
+            <button type="button" id="btnPickFiles" class="liquid-cta-btn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              <span>Seleccionar</span>
+            </button>
+
+            <button type="button" id="btnPickFolder" class="liquid-ghost-pill">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+              </svg>
+              <span>Carpeta</span>
+            </button>
+
+            <button type="button" id="btnPaste" class="liquid-ghost-pill">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              <span>Pegar</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Estante dinámico de formatos acorde a la categoría seleccionada -->
+        <div class="format-shelf-wrap">
+          <div class="format-shelf" id="formatShelf"></div>
+        </div>
+      </section>
+
+      <!-- Cola limpia de archivos -->
+      <section id="filesContainer" class="files-stack" hidden></section>
+    </div>
+  </main>
+
+  <!-- ======================================================================
+       DOCK INFERIOR FLOTANTE
+       ====================================================================== -->
+  <footer class="floating-dock-wrap">
+    <div class="glass-capsule floating-dock">
+      <div class="dock-progress-line"><div id="progressFill" class="dock-progress-fill"></div></div>
+
+      <div class="dock-left">
+        <span id="statusDot" class="live-dot"></span>
+        <span id="dockStatus" class="dock-text">Listo · 100% local</span>
+      </div>
+
+      <div class="dock-specs">
+        <button type="button" id="pillQuality" class="spec-chip" title="Ajustar calidad">
+          <span id="txtQuality">92%</span>
+        </button>
+        <button type="button" id="pillRawMode" class="spec-chip raw-tone" title="Alternar modo DNG: Sensor Completo / Turbo">
+          <span id="txtRawMode">DNG Sensor</span>
+        </button>
+        <button type="button" id="pillResize" class="spec-chip" title="Cambiar escala de salida">
+          <span id="txtResize">100%</span>
+        </button>
+      </div>
+
+      <div class="dock-right">
+        <button type="button" id="btnOpenDest" class="dock-action-pill" hidden title="Abrir carpeta destino">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+          </svg>
+          <span>Carpeta</span>
+        </button>
+
+        <button type="button" id="btnClear" class="dock-action-pill" hidden title="Vaciar lista">
+          <span>Limpiar</span>
+        </button>
+
+        <button type="button" id="btnConvertNow" class="liquid-primary-pill">
+          <span id="lblConvertNow">Convertir</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================================================================
+       SHEET SPOTLIGHT DE FORMATOS
+       ====================================================================== -->
+  <div id="formatModal" class="sheet-backdrop">
+    <div class="glass-sheet format-sheet" onclick="event.stopPropagation()">
+      <div class="sheet-search-bar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.8-3.8" />
+        </svg>
+        <input
+          id="formatSearchInput"
+          type="text"
+          placeholder="Buscar formato (PNG, MP4, MP3, PDF, ZIP, DNG, SVG…)"
+          autocomplete="off"
+        />
+        <button type="button" id="btnCloseFmtModal" class="sheet-close-btn">Esc</button>
+      </div>
+
+      <div id="modalCatTabs" class="sheet-cats"></div>
+      <div id="formatsMatrix" class="sheet-grid"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       SHEET DE PREFERENCIAS
+       ====================================================================== -->
+  <div id="settingsModal" class="sheet-backdrop">
+    <div class="glass-sheet settings-sheet" onclick="event.stopPropagation()">
+      <div class="sheet-head">
+        <h2>Preferencias</h2>
+        <button type="button" id="btnSaveSettings" class="liquid-primary-pill small">Listo</button>
+      </div>
+
+      <div class="pref-list">
+        <div class="pref-row">
+          <div class="pref-info">
+            <span class="pref-title">Calidad de compresión</span>
+            <span class="pref-sub">Imagen, video (CRF) y audio (bitrate)</span>
+          </div>
+          <div class="pref-control slider-wrap">
+            <input id="rngQuality" type="range" min="10" max="100" step="1" value="92" />
+            <span id="lblModalQuality" class="mono-val">92%</span>
+          </div>
+        </div>
+
+        <div class="pref-row">
+          <div class="pref-info">
+            <span class="pref-title">Revelado DNG y RAW</span>
+            <span class="pref-sub">Sensor completo LibRaw o extracción rápida</span>
+          </div>
+          <select id="selRawMode" class="tahoe-select">
+            <option value="quality">Sensor Completo (Calidad)</option>
+            <option value="turbo">Modo Turbo (Ultrarrápido)</option>
+          </select>
+        </div>
+
+        <div class="pref-row">
+          <div class="pref-info">
+            <span class="pref-title">Resolución de salida</span>
+            <span class="pref-sub">Escala proporcional para imagen y video</span>
+          </div>
+          <select id="selResize" class="tahoe-select">
+            <option value="original">Original (100%)</option>
+            <option value="3840">4K UHD (3840 px)</option>
+            <option value="1920">Full HD (1920 px)</option>
+            <option value="1280">HD (1280 px)</option>
+            <option value="800">Web (800 px)</option>
+            <option value="50pct">Escala 50%</option>
+          </select>
+        </div>
+
+        <div class="pref-row">
+          <div class="pref-info">
+            <span class="pref-title">Conversión a SVG</span>
+            <span class="pref-sub">Motor vectorial en curvas Rust</span>
+          </div>
+          <select id="selSvgMode" class="tahoe-select">
+            <option value="trace_color">Vectorizar curvas (Color)</option>
+            <option value="trace_bw">Vectorizar silueta (B/N)</option>
+            <option value="embed">Contenedor SVG exacto</option>
+          </select>
+        </div>
+
+        <div class="pref-row">
+          <div class="pref-info">
+            <span class="pref-title">Fondo sin transparencia</span>
+            <span class="pref-sub">Al exportar PNG/WEBP transparente a JPG</span>
+          </div>
+          <select id="selBgColor" class="tahoe-select">
+            <option value="#FFFFFF">Blanco (#FFFFFF)</option>
+            <option value="#0A0C12">Noche (#0A0C12)</option>
+            <option value="#000000">Negro (#000000)</option>
+          </select>
+        </div>
+
+        <div class="pref-row">
+          <div class="pref-info">
+            <span class="pref-title">Ubicación de guardado</span>
+            <span class="pref-sub" id="lblOutFolder">Junto al archivo original</span>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <select id="selDestMode" class="tahoe-select" style="width:145px;">
+              <option value="same">Misma carpeta</option>
+              <option value="custom">Personalizada</option>
+            </select>
+            <button type="button" id="btnChooseOutFolder" class="dock-action-pill">Elegir…</button>
+          </div>
+        </div>
+
+        <div class="pref-toggles">
+          <label class="apple-check">
+            <input id="chkLossless" type="checkbox" />
+            <span>Sin pérdida (WEBP / JXL)</span>
+          </label>
+          <label class="apple-check">
+            <input id="chkMergePdf" type="checkbox" />
+            <span>Unir imágenes en 1 PDF</span>
+          </label>
+          <label class="apple-check">
+            <input id="chkOverwrite" type="checkbox" />
+            <span>Sobrescribir existentes</span>
+          </label>
+        </div>
+
+        <div class="pref-footer-actions">
+          <button type="button" id="btnShortcut" class="dock-action-pill">Actualizar acceso en Escritorio</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="catalog.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
