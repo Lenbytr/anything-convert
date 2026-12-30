@@ -27,7 +27,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
-      - name: Build standalone zip
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build standalone zip and setup exe
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
@@ -44,4 +47,5 @@ jobs:
           files: |
             dist/AnythingConvert-*-win64.zip
             dist/AnythingConvert-*-win64.zip.sha256
+            dist/AnythingConvert-Setup-*.exe
           generate_release_notes: true

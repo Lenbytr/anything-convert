@@ -135,6 +135,30 @@ def build() -> Path:
     print(f"[OK] ZIP generado: {zip_path} ({size_mb:.2f} MB)")
     print(f"[SHA256] {digest}")
     (DIST_DIR / f"{APP_NAME}-{VERSION}-win64.zip.sha256").write_text(f"{digest}  {zip_path.name}\n", encoding="utf-8")
+
+    # Si Inno Setup 6 (ISCC.exe) está disponible, generar también AnythingConvert-Setup-<version>.exe
+    iscc_candidates = [
+        shutil.which("ISCC"),
+        str(Path.home() / "AppData" / "Local" / "Programs" / "Inno Setup 6" / "ISCC.exe"),
+        r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+        r"C:\Program Files\Inno Setup 6\ISCC.exe",
+    ]
+    iscc_exe = next((p for p in iscc_candidates if p and Path(p).exists()), None)
+    iss_file = PROJECT_DIR / "installer.iss"
+    if iscc_exe and iss_file.exists():
+        print(f"[5/5] Compilando instalador .exe con Inno Setup ({iscc_exe})...")
+        subprocess.run(
+            [iscc_exe, f"/DMyAppVersion={VERSION}", str(iss_file)],
+            cwd=str(PROJECT_DIR),
+            check=True,
+        )
+        setup_exe = DIST_DIR / f"{APP_NAME}-Setup-{VERSION}.exe"
+        if setup_exe.exists():
+            exe_mb = setup_exe.stat().st_size / (1024 * 1024)
+            exe_sha = sha256_file(setup_exe)
+            print(f"[OK] Instalador EXE generado: {setup_exe} ({exe_mb:.2f} MB)")
+            print(f"[SETUP SHA256] {exe_sha}")
+
     return zip_path
 
 

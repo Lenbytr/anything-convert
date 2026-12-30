@@ -14,25 +14,28 @@ Conversor universal local para Windows con estética oscura **Apple Liquid Glass
 
 ## Instalación en cualquier PC con Windows
 
-### Opción 1: Winget (tras aprobarse el PR en `microsoft/winget-pkgs`)
+### Opción 1: Descarga directa del instalador `.exe` (recomendado)
+Descarga y ejecuta **[AnythingConvert-Setup-1.0.0.exe](https://github.com/Lenbytr/anything-convert/releases/latest)** desde el último Release. No requiere Python ni permisos de administrador.
+
+### Opción 2: Winget (tras aprobarse el PR en `microsoft/winget-pkgs`)
 ```powershell
 winget install anythingconvert
 ```
 *(También funciona por identificador completo: `winget install Lenbytr.AnythingConvert`.)*
 
-### Opción 2: Instalación inmediata desde este repositorio (1 línea en PowerShell)
+### Opción 3: Instalación rápida en 1 línea (PowerShell)
 Descarga el último release standalone (`AnythingConvert-*-win64.zip`), lo instala en `%LOCALAPPDATA%\Programs\AnythingConvert`, agrega el alias `anythingconvert` a tu `PATH` y crea el acceso directo en el Escritorio:
 ```powershell
 irm https://raw.githubusercontent.com/Lenbytr/anything-convert/main/install.ps1 | iex
 ```
 
-### Opción 3: Validar o instalar localmente con el manifiesto de Winget
+### Opción 4: Validar o instalar localmente con el manifiesto de Winget
 ```powershell
 winget validate --manifest .\winget\manifests\l\Lenbytr\AnythingConvert\1.0.0
 winget install --manifest .\winget\manifests\l\Lenbytr\AnythingConvert\1.0.0
 ```
 
-### Opción 4: Ejecutar desde el código fuente
+### Opción 5: Ejecutar desde el código fuente
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
