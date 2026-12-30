@@ -4,6 +4,7 @@
     $InstallDir = Join-Path $env:LOCALAPPDATA "Programs\AnythingConvert"
 
     $ErrorActionPreference = "Stop"
+    $ProgressPreference = "SilentlyContinue"
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
     Write-Host "Descargando Anything Convert desde GitHub ($Repo)..." -ForegroundColor Cyan
@@ -25,8 +26,15 @@
     $tmpExtract = Join-Path $env:TEMP ("AnythingConvert_extract_" + [guid]::NewGuid().ToString("N"))
 
     try {
-        Write-Host "Descargando $($asset.name)..." -ForegroundColor Cyan
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmpZip -UseBasicParsing
+        Write-Host ("Descargando {0} ({1:N1} MB)..." -f $asset.name, ($asset.size / 1MB)) -ForegroundColor Cyan
+        if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+            & curl.exe -fL --progress-bar -o $tmpZip $asset.browser_download_url
+            if ($LASTEXITCODE -ne 0) {
+                throw "Error descargando el archivo con curl.exe (codigo $LASTEXITCODE)."
+            }
+        } else {
+            Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmpZip -UseBasicParsing
+        }
 
         Write-Host "Extrayendo en $InstallDir..." -ForegroundColor Cyan
         Expand-Archive -Path $tmpZip -DestinationPath $tmpExtract -Force
