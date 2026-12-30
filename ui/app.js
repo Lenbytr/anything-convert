@@ -75,7 +75,7 @@ let bridgeConnected = false;
 let items = [];
 let pipelines = [];
 let watchFolders = [];
-let appVersion = "1.1.0";
+let appVersion = "1.2.0";
 let latestUpdate = null;
 
 const settings = {
@@ -413,6 +413,22 @@ function bindEvents() {
     setStatus(res.message);
   });
 
+  // Acerca de Anything Convert
+  document.getElementById("btnAbout").addEventListener("click", openAboutSheet);
+  document.getElementById("btnCloseAbout").addEventListener("click", closeAboutSheet);
+  document.getElementById("aboutModal").addEventListener("click", closeAboutSheet);
+  document.getElementById("btnAboutCheckUpdates").addEventListener("click", () => runUpdateCheck(true));
+
+  // Selector directo de carpeta de salida en el dock
+  document.getElementById("pillOutputDir").addEventListener("click", pickOutputFolderQuick);
+  document.getElementById("btnResetOutputDir").addEventListener("click", () => {
+    settings.dest_mode = "same";
+    settings.custom_output_dir = "";
+    syncUI();
+    persistSettings();
+    setStatus("Salida: misma carpeta del archivo original");
+  });
+
   document.getElementById("btnSettings").addEventListener("click", openSettingsSheet);
   document.getElementById("pillQuality").addEventListener("click", openSettingsSheet);
 
@@ -553,6 +569,7 @@ function bindEvents() {
     if (e.key === "Escape") {
       closeFormatSheet();
       closePipelinesSheet();
+      closeAboutSheet();
       document.getElementById("settingsModal").classList.remove("open");
     }
     const tag = document.activeElement?.tagName;
@@ -933,21 +950,31 @@ window.onConversionBatchDone = function (summary) {
 async function runUpdateCheck(manual = false) {
   if (!window.pywebview?.api) return;
   const lbl = document.getElementById("lblUpdateStatus");
+  const aboutLbl = document.getElementById("aboutUpdateStatus");
   const btnInstall = document.getElementById("btnInstallUpdate");
   const btnCheck = document.getElementById("btnCheckUpdates");
+  const btnAboutCheck = document.getElementById("btnAboutCheckUpdates");
+  const setUpdateMsg = (msg, showAbout = false) => {
+    lbl.textContent = msg;
+    if (aboutLbl && (showAbout || !aboutLbl.hidden)) {
+      aboutLbl.textContent = msg;
+      aboutLbl.hidden = false;
+    }
+  };
   if (manual) {
-    lbl.textContent = "Comprobando en GitHub…";
+    setUpdateMsg("Comprobando en GitHub…", true);
     btnCheck.disabled = true;
+    if (btnAboutCheck) btnAboutCheck.disabled = true;
   }
   try {
     const res = await window.pywebview.api.check_updates();
     if (res.error) {
-      if (manual) lbl.textContent = res.error;
+      if (manual) setUpdateMsg(res.error, true);
       return;
     }
     if (res.available) {
       latestUpdate = res;
-      lbl.textContent = `Actualización disponible: v${res.latest}`;
+      setUpdateMsg(`Actualización disponible: v${res.latest}`, manual);
       btnInstall.hidden = false;
       btnInstall.textContent = `Instalar v${res.latest}`;
       document.getElementById("updateBannerText").textContent = `Actualización v${res.latest} disponible`;
@@ -955,10 +982,11 @@ async function runUpdateCheck(manual = false) {
     } else {
       latestUpdate = null;
       btnInstall.hidden = true;
-      if (manual) lbl.textContent = `Estás al día (v${res.current})`;
+      if (manual) setUpdateMsg(`Estás al día (v${res.current})`, true);
     }
   } finally {
     btnCheck.disabled = false;
+    if (btnAboutCheck) btnAboutCheck.disabled = false;
   }
 }
 
@@ -1356,6 +1384,34 @@ function updateRowDOM(item) {
 // --------------------------------------------------------------------------
 // 8. Sincronización de Preferencias y Controles Contextuales
 // --------------------------------------------------------------------------
+function openAboutSheet() {
+  document.getElementById("aboutVersion").textContent = `v${appVersion}`;
+  document.getElementById("aboutModal").classList.add("open");
+}
+
+function closeAboutSheet() {
+  document.getElementById("aboutModal").classList.remove("open");
+}
+
+function getFolderBasename(folderPath) {
+  const cleaned = String(folderPath || "").replace(/[\\/]+$/, "");
+  if (!cleaned) return folderPath || "";
+  const parts = cleaned.split(/[\\/]/);
+  return parts[parts.length - 1] || cleaned;
+}
+
+async function pickOutputFolderQuick() {
+  if (!window.pywebview?.api) return;
+  const chosen = await window.pywebview.api.pick_output_folder();
+  if (chosen) {
+    settings.custom_output_dir = chosen;
+    settings.dest_mode = "custom";
+    syncUI();
+    persistSettings();
+    setStatus(`Salida: ${chosen}`);
+  }
+}
+
 function openSettingsSheet() {
   syncUI();
   document.getElementById("settingsModal").classList.add("open");
@@ -1387,12 +1443,25 @@ function syncUI() {
   document.getElementById("chkOverwrite").checked = !!settings.overwrite;
   document.getElementById("chkAutoUpdate").checked = settings.auto_check_updates !== false;
   document.getElementById("lblAppVersion").textContent = `v${appVersion}`;
+  const aboutVer = document.getElementById("aboutVersion");
+  if (aboutVer) aboutVer.textContent = `v${appVersion}`;
 
   const lblOut = document.getElementById("lblOutFolder");
+  const pillOut = document.getElementById("pillOutputDir");
+  const txtOut = document.getElementById("txtOutputDir");
+  const btnResetOut = document.getElementById("btnResetOutputDir");
   if (settings.dest_mode === "custom" && settings.custom_output_dir) {
     lblOut.textContent = settings.custom_output_dir;
+    txtOut.textContent = `Salida: ${getFolderBasename(settings.custom_output_dir)}`;
+    pillOut.title = `Guardar en: ${settings.custom_output_dir}`;
+    pillOut.classList.add("is-custom");
+    btnResetOut.hidden = false;
   } else {
     lblOut.textContent = "Junto al archivo original";
+    txtOut.textContent = "Salida: Misma carpeta";
+    pillOut.title = "Guardar junto al archivo original (clic para elegir otra carpeta)";
+    pillOut.classList.remove("is-custom");
+    btnResetOut.hidden = true;
   }
 }
 

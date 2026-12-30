@@ -54,10 +54,10 @@
        BARRA SUPERIOR FLOTANTE — Áreas / Categorías con gota deslizante
        ====================================================================== -->
   <header class="floating-topbar">
-    <div class="glass-capsule brand-pill">
+    <button type="button" id="btnAbout" class="glass-capsule brand-pill" title="Acerca de Anything Convert">
       <img class="brand-icon-img" src="../assets/anything_convert.png" alt="" width="26" height="26" />
       <span class="brand-name">Anything Convert</span>
-    </div>
+    </button>
 
     <div class="glass-capsule segmented-cats" id="segmentedBar" role="tablist" aria-label="Categorías">
       <div class="sliding-liquid-pill" id="slidingPill"></div>
@@ -193,6 +193,17 @@
       </div>
 
       <div class="dock-specs">
+        <button type="button" id="pillOutputDir" class="spec-chip dest-chip" title="Guardar junto al archivo original (clic para elegir otra carpeta)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+          </svg>
+          <span id="txtOutputDir">Salida: Misma carpeta</span>
+        </button>
+        <button type="button" id="btnResetOutputDir" class="spec-chip reset-chip" hidden title="Volver a guardar en la misma carpeta del archivo original" aria-label="Restablecer carpeta de salida">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
         <button type="button" id="pillQuality" class="spec-chip" title="Ajustar calidad">
           <span id="txtQuality">92%</span>
         </button>
@@ -354,7 +365,7 @@
         <div class="pref-update-box">
           <div class="pref-update-row">
             <div class="pref-info">
-              <span class="pref-title">Actualizaciones · <strong id="lblAppVersion">v1.1.0</strong></span>
+              <span class="pref-title">Actualizaciones · <strong id="lblAppVersion">v1.2.0</strong></span>
               <span class="pref-sub" id="lblUpdateStatus">Comprobación automática al iniciar</span>
             </div>
             <div style="display:flex; gap:6px; align-items:center;">
@@ -448,6 +459,28 @@
             <button type="button" id="btnAddWatch" class="liquid-primary-pill small">Agregar carpeta</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       SHEET LIQUID GLASS: ACERCA DE ANYTHING CONVERT
+       ====================================================================== -->
+  <div id="aboutModal" class="sheet-backdrop">
+    <div class="glass-sheet about-sheet" onclick="event.stopPropagation()">
+      <img class="about-icon-img" src="../assets/anything_convert.png" alt="Anything Convert" width="64" height="64" />
+      <div class="about-heading">
+        <h2>Anything Convert</h2>
+        <span id="aboutVersion" class="about-version-badge">v1.2.0</span>
+      </div>
+      <p class="about-dev">Desarrollado por <strong>lenby</strong></p>
+      <p class="about-desc">
+        Convertidor 100% local para imagen y RAW/DNG, video, audio, documentos y archivos comprimidos.
+      </p>
+      <p id="aboutUpdateStatus" class="about-update-status" hidden></p>
+      <div class="about-actions">
+        <button type="button" id="btnAboutCheckUpdates" class="dock-action-pill">Buscar actualizaciones</button>
+        <button type="button" id="btnCloseAbout" class="liquid-primary-pill small">Cerrar</button>
       </div>
     </div>
   </div>

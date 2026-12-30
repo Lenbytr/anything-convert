@@ -202,10 +202,29 @@ html, body {
 .brand-pill {
   height: 42px;
   padding: 0 16px 0 8px;
+  border: none;
+  font-family: inherit;
+  color: inherit;
   display: inline-flex;
   align-items: center;
   gap: 9px;
   flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 160ms var(--smooth), background 180ms ease;
+}
+
+.brand-pill:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.145) 0%,
+    rgba(255, 255, 255, 0.055) 48%,
+    rgba(255, 255, 255, 0.095) 100%
+  );
+  transform: translateY(-0.5px);
+}
+
+.brand-pill:active {
+  transform: scale(0.98);
 }
 
 .brand-icon-img {
@@ -909,6 +928,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: 5px;
+  flex-shrink: 0;
 }
 
 .spec-chip {
@@ -936,10 +956,57 @@ html, body {
   color: var(--accent-amber);
 }
 
+.spec-chip.dest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 175px;
+}
+
+.spec-chip.dest-chip svg {
+  flex-shrink: 0;
+  opacity: 0.78;
+}
+
+.spec-chip.dest-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spec-chip.dest-chip.is-custom {
+  color: #CFE3FF;
+  background: rgba(94, 162, 255, 0.14);
+  border-color: rgba(94, 162, 255, 0.34);
+}
+
+.spec-chip.dest-chip.is-custom:hover {
+  color: #FFFFFF;
+  background: rgba(94, 162, 255, 0.24);
+  border-color: rgba(140, 192, 255, 0.52);
+}
+
+.spec-chip.reset-chip {
+  width: 26px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.spec-chip.reset-chip:hover {
+  color: var(--accent-red);
+  background: rgba(255, 107, 107, 0.16);
+  border-color: rgba(255, 107, 107, 0.36);
+}
+
 .dock-right {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .dock-action-pill {
@@ -1456,4 +1523,83 @@ input[type="range"] {
   text-align: center;
   font-size: 12px;
   color: var(--text-tertiary);
+}
+
+/* Sheet Acerca de Anything Convert */
+.about-sheet {
+  width: min(380px, 92vw);
+  border-radius: 28px;
+  padding: 28px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.about-icon-img {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  display: block;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+  margin-bottom: 4px;
+}
+
+.about-heading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.about-heading h2 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: #FFFFFF;
+}
+
+.about-version-badge {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(94, 162, 255, 0.16);
+  border: 1px solid rgba(94, 162, 255, 0.34);
+  color: #CFE3FF;
+}
+
+.about-dev {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.about-dev strong {
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.about-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-tertiary);
+  max-width: 300px;
+}
+
+.about-update-status {
+  font-size: 11.5px;
+  color: var(--accent-blue);
+  margin-top: 2px;
+}
+
+.about-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  width: 100%;
 }
