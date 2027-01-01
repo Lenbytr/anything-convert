@@ -1,5 +1,5 @@
 # Created with Antigravity
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 
 PackageIdentifier: Lenbytr.AnythingConvert
 PackageVersion: 1.1.0
@@ -11,6 +11,6 @@ NestedInstallerFiles:
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/Lenbytr/anything-convert/releases/download/v1.1.0/AnythingConvert-1.1.0-win64.zip
-    InstallerSha256: 8ED2D42633B75D48B856C1675B0BCB036FD7D4C6D65A8507C0161D1BC655299B
+    InstallerSha256: FA8FF35F4F10C15987D3235CFDAA6744D66695CFABC951AF9AD305CC2D2822E7
 ManifestType: installer
-ManifestVersion: 1.6.0
+ManifestVersion: 1.28.0
