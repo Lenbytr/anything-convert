@@ -37,14 +37,14 @@ jobs:
 
           function Find-WinGet {
             $candidates = @()
-            $command = Get-Command winget.exe -ErrorAction SilentlyContinue
-            if ($command) {
-              $candidates += $command.Source
-            }
             $packages = @(Get-AppxPackage -Name Microsoft.DesktopAppInstaller -ErrorAction SilentlyContinue)
             $packages += @(Get-AppxPackage -AllUsers -Name Microsoft.DesktopAppInstaller -ErrorAction SilentlyContinue)
             foreach ($package in ($packages | Sort-Object Version -Descending)) {
               $candidates += (Join-Path $package.InstallLocation 'winget.exe')
+            }
+            $command = Get-Command winget.exe -ErrorAction SilentlyContinue
+            if ($command) {
+              $candidates += $command.Source
             }
             foreach ($candidate in ($candidates | Select-Object -Unique)) {
               try {
@@ -52,9 +52,9 @@ jobs:
                 $code = $LASTEXITCODE
                 Write-Host "WinGet candidate: $candidate; exit=$code; output=$($output -join ' ')"
                 if ($code -eq 0 -and ($output -join ' ') -match 'v?(\d+\.\d+\.\d+)') {
-                  return [pscustomobject]@{
-                    Path = $candidate
-                    Version = [version]$Matches[1]
+                  $clientVersion = [version]$Matches[1]
+                  if ($clientVersion -ge [version]'1.28.0') {
+                    return [pscustomobject]@{ Path = $candidate; Version = $clientVersion }
                   }
                 }
               } catch {
@@ -63,17 +63,35 @@ jobs:
             }
           }
 
-          $client = Find-WinGet
-          if (-not $client -or $client.Version -lt [version]'1.28.0') {
-            Write-Host 'Bootstrapping the latest stable WinGet via Microsoft.WinGet.Client.'
-            Install-PackageProvider -Name NuGet -Force -Scope CurrentUser | Out-Null
-            Install-Module -Name Microsoft.WinGet.Client -Repository PSGallery -Scope CurrentUser -Force -AllowClobber
-            Repair-WinGetPackageManager -Latest -Force -AllUsers
-            $client = Find-WinGet
+          function Get-VerifiedAsset($url, $destination, $sha256) {
+            & curl.exe --fail --location --retry 3 --silent --show-error --output $destination $url
+            if ($LASTEXITCODE -ne 0) {
+              throw "Download failed: $url"
+            }
+            $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $destination).Hash
+            if ($actual -ne $sha256) {
+              throw "SHA256 mismatch for $destination"
+            }
           }
-          if (-not $client -or $client.Version -lt [version]'1.28.0') {
-            Write-Host 'Registering WinGet for the current runner user.'
-            Repair-WinGetPackageManager -Latest -Force
+
+          $client = Find-WinGet
+          if (-not $client) {
+            Write-Host 'Installing signed WinGet 1.30.320 from the official Microsoft release.'
+            $temp = Join-Path $env:RUNNER_TEMP 'winget-bootstrap'
+            New-Item -ItemType Directory -Path $temp -Force | Out-Null
+            $bundle = Join-Path $temp 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle'
+            $depsZip = Join-Path $temp 'DesktopAppInstaller_Dependencies.zip'
+            Get-VerifiedAsset 'https://github.com/microsoft/winget-cli/releases/download/v1.30.320/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle' $bundle 'B2E5161A4E767B18965712A709DDB1B9C01E277A315DEB0E125637FA2E627A3C'
+            Get-VerifiedAsset 'https://github.com/microsoft/winget-cli/releases/download/v1.30.320/DesktopAppInstaller_Dependencies.zip' $depsZip '30201A7A84D2204EC2F22729794F86F726CDE5C6F33437D1E54A2BC113B500A0'
+            $depsFolder = Join-Path $temp 'dependencies'
+            Expand-Archive -LiteralPath $depsZip -DestinationPath $depsFolder -Force
+            $dependencies = @(Get-ChildItem -LiteralPath (Join-Path $depsFolder 'x64') -File |
+              Where-Object { $_.Extension -in '.appx', '.msix', '.appxbundle', '.msixbundle' } |
+              Select-Object -ExpandProperty FullName)
+            if ($dependencies.Count -eq 0) {
+              throw 'No x64 WinGet dependencies found in the official release.'
+            }
+            Add-AppxPackage -Path $bundle -DependencyPath $dependencies -ForceTargetApplicationShutdown -ForceUpdateFromAnyVersion
             $client = Find-WinGet
           }
           if (-not $client -or $client.Version -lt [version]'1.28.0') {
