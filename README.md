@@ -2,6 +2,14 @@
 
 Conversor universal local para Windows con estética oscura **Apple Liquid Glass**: convierte **imágenes (incluyendo DNG/RAW), video, audio, documentos y archivos comprimidos** directamente en tu procesador, sin subir archivos a internet ni límites de peso.
 
+## ¿Por qué Anything Convert?
+
+**Todo formato, en un solo lugar.**
+
+Anything Convert nace de una necesidad cotidiana: hacer que los archivos sean compatibles con las herramientas y dispositivos que utilizamos, sin interrumpir el flujo de trabajo. Su creador utiliza un iPhone para tomar fotografías en DNG/RAW y trabaja con Windows, donde estos archivos no siempre se pueden abrir en todas las aplicaciones sin instalar complementos o adquirir extensiones.
+
+Los conversores en línea añaden otra dificultad: los DNG suelen ser pesados y subirlos a internet consume tiempo y ancho de banda. Por eso Anything Convert reúne en una sola aplicación de escritorio la conversión local de imágenes, video, audio, documentos y archivos comprimidos. Busca simplificar estas tareas, aprovechar los recursos del equipo y mantener el procesamiento de archivos en el dispositivo, sin depender de una subida a la nube. Su propósito es que la compatibilidad no sea un obstáculo para crear, trabajar y compartir.
+
 ## Categorías y formatos
 
 - **Imagen (+80 de entrada / 38 de salida):** `PNG`, `JPG`, `WEBP`, `AVIF`, `HEIC`, `SVG` (vectorización real en curvas), `PSD`, `TIFF`, `ICO`, `ICNS`, `GIF`, `DNG`, `CR2`, `CR3`, `NEF`, `ARW`, `JXL`, `JP2`, `EXR`, `HDR`, `DDS`, `TGA`, `CUR`, `PCX`, `XBM`, `XPM`, `WBMP`, `PDF`, etc.
