@@ -1,6 +1,6 @@
 ; Instalador oficial Windows para Anything Convert (sin requerir administrador)
 #define MyAppName "Anything Convert"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "Lenbytr"
 #define MyAppURL "https://github.com/Lenbytr/anything-convert"
 #define MyAppExeName "AnythingConvert.exe"

@@ -75,7 +75,7 @@ let bridgeConnected = false;
 let items = [];
 let pipelines = [];
 let watchFolders = [];
-let appVersion = "1.2.0";
+let appVersion = "1.2.1";
 let latestUpdate = null;
 
 const settings = {
